@@ -412,6 +412,7 @@ async function loadUrl(raw){
     const extra={url:raw.trim()};
     if(wp){extra.wpUrl=u;extra.wpPage=+new URL(u).searchParams.get('page')||1;extra.wpPages=+r.headers.get('X-WP-TotalPages')||0;extra.wpTotal=+r.headers.get('X-WP-Total')||0}
     addFile(name,t,false,extra);
+    const nf=files[files.length-1];if(wp&&!nf.error&&nf.wpPage<nf.wpPages)wpMore(nf,true);
   }catch(e){
     $('#toast').hidden=true;linkError(raw.trim(),u,e);
   }finally{clearTimeout(tm)}
@@ -472,7 +473,9 @@ function media(f){
   const st=document.createElement('span');st.id='wpst';
   st.textContent=(q||k!=='all'?mlist.length+' affiché'+(mlist.length>1?'s':'')+' · ':'')+all.length+(f.wpTotal?' sur '+f.wpTotal:'')+' média'+(all.length>1?'s':'')+(f.wpPages?' · page '+f.wpPage+' sur '+f.wpPages:'');
   head.append(st);
-  if(f.wpUrl&&f.wpPage<f.wpPages){const b1=document.createElement('button');b1.textContent='Charger la suite';b1.onclick=()=>wpMore(f,false);
+  if(f.busy){st.textContent='Chargement de tous les médias… '+all.length+(f.wpTotal?' sur '+f.wpTotal:'');
+    const bs=document.createElement('button');bs.textContent='Arrêter';bs.onclick=()=>{f.stop=true;bs.disabled=true;bs.textContent='Arrêt…'};head.append(bs)}
+  else if(f.wpUrl&&f.wpPage<f.wpPages){const b1=document.createElement('button');b1.textContent='Charger la suite';b1.onclick=()=>wpMore(f,false);
     const b2=document.createElement('button');b2.className='pri';b2.textContent='Tout charger';b2.onclick=()=>wpMore(f,true);head.append(b1,b2)}
   const g=document.createElement('div');g.className='mg';let shown=0;
   const more=document.createElement('button');more.className='more';
@@ -483,21 +486,23 @@ function media(f){
       c.append(wpPic(m,wpThumb(m)),b,sm);g.append(c)}
     shown=end;more.hidden=shown>=mlist.length;more.textContent='Afficher '+Math.min(120,mlist.length-shown)+' de plus'};
   more.onclick=add;add();
+  if(window.mobs)mobs.disconnect();
+  if('IntersectionObserver' in window){window.mobs=new IntersectionObserver(es=>{if(es.some(x=>x.isIntersecting)&&!more.hidden)add()},{rootMargin:'800px'});mobs.observe(more)}
   g.onclick=e=>{const c=e.target.closest('.mc');if(c)openMedia(+c.dataset.j)};
   if(!mlist.length){g.innerHTML='<p class="info">Aucun média'+(q?' pour « '+esc(q)+' »':'')+'</p>'}
   $('#out').replaceChildren(head,g,more);
 }
 async function wpMore(f,all){
-  if(f.busy)return;f.busy=true;
+  if(f.busy)return;f.busy=true;f.stop=false;if(files[cur]===f&&view==='media')media(f);
   try{do{
     const u=new URL(f.wpUrl);u.searchParams.set('page',f.wpPage+1);
-    const st=$('#wpst');if(st)st.textContent='Chargement de la page '+(f.wpPage+1)+' sur '+f.wpPages+'…';
+    const st=$('#wpst');if(st&&files[cur]===f)st.textContent='Chargement de tous les médias… '+(Array.isArray(f.data)?f.data.length:1)+(f.wpTotal?' sur '+f.wpTotal:'')+' (page '+(f.wpPage+1)+'/'+f.wpPages+')';
     const r=await fetch(u);if(!r.ok)throw new Error(await errMsg(r));
     const d=JSON.parse(await r.text());if(!Array.isArray(f.data))f.data=[f.data];
     if(Array.isArray(d))f.data.push(...d);f.wpPage++;
-  }while(all&&f.wpPage<f.wpPages)}catch(e){toast('Erreur : '+e.message)}
-  f.busy=false;f.text=JSON.stringify(f.data);f.size=new Blob([f.text]).size;f.count=count(f.data);f.lists=null;f.view='media';
-  if(files[cur]===f)show(cur);
+  }while(all&&f.wpPage<f.wpPages&&!f.stop)}catch(e){toast('Erreur : '+e.message)}
+  f.busy=false;f.text=JSON.stringify(f.data);f.size=new Blob([f.text]).size;f.count=count(f.data);f.lists=null;save(f);
+  if(files[cur]===f){const q=$('#q').value,v=view;f.view=v;show(cur);if(q){$('#q').value=q;search()}}
 }
 function openMedia(j){
   mi=(j+mlist.length)%mlist.length;const [m,idx]=mlist[mi],md=m.media_details||{};
@@ -556,7 +561,9 @@ $('#demo').onclick=()=>addFile('exemple.json',JSON.stringify({album:'Vacances 20
   {id:3,titre:'Village',date:'2026-07-17',taille_ko:1203,favori:true,image:pic,tags:[]},
   {id:4,titre:'Coucher de soleil',date:'2026-07-18',taille_ko:530,favori:false,image:null,tags:['soir','ciel']}],
   site:'https://example.com',total:4},null,2),true);
-try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&s.text)addFile(s.name,s.text,true)}catch(e){}
+let pu=null;try{pu=new URLSearchParams(location.search).get('url')}catch(e){}
+if(pu)loadUrl(pu);
+else{try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&s.text)addFile(s.name,s.text,true)}catch(e){}}
 }
 </script>
 </body></html>
