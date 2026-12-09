@@ -2,7 +2,7 @@
 <html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lecteur JSON</title>
-<meta name="claude:search" content="Lecteur de fichiers JSON pensé pour le téléphone : on ouvre un fichier JSON, un lien vers un JSON ou du texte collé et on le parcourt en arbre dépliable, en tableau ou en texte formaté, avec une recherche dans les clés et les valeurs. Les images contenues dans le JSON s'affichent en miniature, et les listes de médias WordPress (wp-json/wp/v2/media) deviennent une galerie avec les détails de chaque fichier. Aussi appelé visionneuse JSON, JSON viewer, explorateur JSON.">
+<meta name="claude:search" content="Lecteur de fichiers JSON pensé pour le téléphone : on ouvre un fichier JSON, un lien vers un JSON ou du texte collé et on le parcourt en arbre dépliable, en tableau ou en texte formaté, avec une recherche dans les clés et les valeurs. Les images contenues dans le JSON s'affichent en miniature, et les listes de médias WordPress (wp-json/wp/v2/media) deviennent une galerie avec les détails de chaque fichier. Un bouton transforme le JSON ou la galerie en page HTML autonome à enregistrer. Aussi appelé visionneuse JSON, JSON viewer, explorateur JSON.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&family=Overpass+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -163,6 +163,10 @@ pre.txt{background:var(--card);border:1px solid var(--line);border-radius:10px;p
  <div id="recent"></div>
  <div class="row"><button type="button" id="lc">Annuler</button><button class="pri">Charger</button></div></form></div>
 <div class="dlg" id="md" hidden></div>
+<div class="dlg" id="xdlg" hidden><div><h2 style="margin:0 0 6px;font-size:20px">Page HTML prête</h2>
+ <p id="xinfo" style="margin:0 0 6px;color:var(--mut);overflow-wrap:anywhere"></p>
+ <p style="margin:0 0 12px;font-size:14px">Enregistre-la, puis ouvre-la depuis tes Téléchargements : elle marche toute seule, sans ce lecteur.</p>
+ <div class="row" style="flex-wrap:wrap"><button id="xc">Fermer</button><button id="xcp">Copier le code</button><button id="xs" class="pri">Enregistrer le fichier</button></div></div></div>
 <div id="lb" hidden><img alt=""></div>
 <div id="toast" hidden></div>
 <script>
@@ -237,6 +241,7 @@ function render(){
   const f=files[cur];if(!f||f.error)return;
   const acts=$('#acts');
   if(view==='media'){media(f);return}
+  setTimeout(addExportBtn);
   if(view==='tree'){
     acts.innerHTML='<button id="ea">Tout ouvrir</button><button id="ca">Tout fermer</button>';
     $('#ea').onclick=expandAll;$('#ca').onclick=()=>rootEl.querySelectorAll('details[open]').forEach((d,i)=>{if(d!==rootEl)d.open=false});
@@ -358,7 +363,7 @@ function findLists(data){
 }
 const at=(d,s)=>s.reduce((o,k)=>o[k],d);
 function table(f){
-  $('#acts').innerHTML='';
+  $('#acts').innerHTML='';setTimeout(addExportBtn);
   if(!f.lists)f.lists=findLists(f.data);
   if(!f.lists.length){$('#out').innerHTML='<div class="empty" style="padding:28px"><h2 style="font-size:20px">Pas de liste à mettre en tableau</h2><p style="margin:0">Le tableau marche pour les listes d\'objets, du genre <code>[{"nom":…},{"nom":…}]</code>. Utilise l\'arbre pour ce fichier.</p></div>';return}
   if(f.li==null)f.li=0;
@@ -465,7 +470,7 @@ function media(f){
   const all=Array.isArray(f.data)?f.data:[f.data],q=$('#q').value.trim().toLowerCase(),k=f.mk||'all';
   const kinds=[...new Set(all.map(wpKind))];
   mlist=all.map((m,i)=>[m,i]).filter(([m])=>(k==='all'||wpKind(m)===k)&&(!q||(wpTitle(m)+' '+(m.alt_text||'')+' '+wpFile(m)).toLowerCase().includes(q)));
-  const acts=$('#acts');acts.innerHTML='';
+  const acts=$('#acts');acts.innerHTML='';setTimeout(addExportBtn);
   if(kinds.length>1){const sl=document.createElement('select');sl.setAttribute('aria-label','Type de média');sl.style.minHeight='36px';sl.style.fontSize='13px';
     sl.innerHTML='<option value="all">Tous les types</option>'+kinds.map(x=>'<option value="'+x+'"'+(x===k?' selected':'')+'>'+KL[x]+' ('+all.filter(m=>wpKind(m)===x).length+')</option>').join('');
     sl.onchange=()=>{f.mk=sl.value;media(f)};acts.append(sl)}
@@ -532,6 +537,99 @@ function openMedia(j){
 }
 $('#md').onclick=e=>{if(e.target.id==='md')$('#md').hidden=true};
 
+/* export to a standalone HTML page */
+let dl=null;try{if(window.claude&&claude.use)claude.use('downloads').then(d=>{dl=d},()=>{})}catch(e){}
+function addExportBtn(){const a=$('#acts');if(!a||a.querySelector('.xb')||!files[cur]||files[cur].error)return;
+  const b=document.createElement('button');b.className='xb pri';b.textContent='Créer une page HTML';b.disabled=!!files[cur].busy;b.onclick=()=>exportFile(files[cur]);a.prepend(b)}
+const safeUrl=u=>typeof u==='string'&&/^https?:\/\//i.test(u)?u:'';
+const safeImg=u=>typeof u==='string'&&(/^https?:\/\//i.test(u)||/^data:image\/(png|jpe?g|gif|webp|svg\+xml);base64,/i.test(u))?u:'';
+const PAGE_CSS=`:root{color-scheme:light dark;--bg:light-dark(#fbfbf2,#0d1c24);--ink:light-dark(#13242e,#e4edf0);--mut:light-dark(#5c6d76,#8fa3ad);--line:light-dark(#d9d8c8,#24404d);--card:light-dark(#fff,#112630);--sea:light-dark(#bfe3ee,#123341);--mag:light-dark(#d6127e,#ff5fae)}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+header{background:var(--sea);padding:18px max(4vw,14px)}h1{margin:0 0 4px;font-size:clamp(22px,6vw,34px);line-height:1.1;overflow-wrap:anywhere}
+header p{margin:0 0 10px;color:var(--mut);font-size:14px;overflow-wrap:anywhere}header a{color:inherit}
+input{width:100%;max-width:520px;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;font-size:16px;background:var(--card);color:inherit}
+main{padding:14px max(4vw,14px);max-width:1200px;margin:auto}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(160px,44vw),1fr));gap:10px}
+figure{margin:0;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+figure a{color:inherit;text-decoration:none;display:block}
+figure img,.ph{width:100%;aspect-ratio:1;object-fit:cover;display:grid;place-items:center;background:var(--sea);font:600 15px monospace}
+figcaption{padding:8px 10px}figcaption b{display:block;font-size:14px;line-height:1.3;overflow-wrap:anywhere}figcaption small{color:var(--mut);font-size:12px}
+#lb{position:fixed;inset:0;background:#000e;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:10px}
+#lb[hidden]{display:none}#lb img{width:min(100%,1000px);max-height:78vh;object-fit:contain}#lb p{color:#eee;margin:0;text-align:center}
+#lb .r{display:flex;gap:8px}#lb button,#lb a{min-height:44px;padding:0 16px;border-radius:10px;border:0;background:#fff2;color:#fff;font:inherit;display:inline-flex;align-items:center;text-decoration:none}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;margin:0}dt{color:var(--mut);font-weight:600}dd{margin:0;overflow-wrap:anywhere}
+dd dl,td dl{padding-left:10px;border-left:2px solid var(--line)}
+ol{margin:0;padding-left:22px}.t{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--card);margin:4px 0}
+table{border-collapse:collapse;font-size:14px;width:max-content;min-width:100%}th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;max-width:320px;overflow-wrap:anywhere}
+th{background:var(--sea)}.v img{max-width:min(320px,100%);max-height:240px;border-radius:8px;display:block}td img{max-width:110px;max-height:90px}
+.n{color:var(--mag)}.z{color:var(--mut);font-style:italic}a{color:light-dark(#19628a,#7cc4ea)}`;
+function pageShell(title,sub,body,script){
+  return '<!DOCTYPE html>\n<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>'+esc(title)+'</title><style>'+PAGE_CSS+'</style></head><body>\n<header><h1>'+esc(title)+'</h1><p>'+sub+'</p>'+(script?'<input type="search" id="q" placeholder="Rechercher…">':'')+'</header>\n<main>'+body+'</main>'+(script?'\n<script>'+script+'<\/script>':'')+'\n</body></html>';
+}
+function wpPage(f){
+  const all=Array.isArray(f.data)?f.data:[f.data];let host='';try{host=new URL(f.wpUrl||f.url||'').hostname}catch(e){}
+  const cards=all.map(m=>{
+    const md=m.media_details||{},img=wpKind(m)==='image',full=safeImg((wpSizes(m).large||{}).source_url||m.source_url),th=safeImg(wpThumb(m)),href=safeUrl(m.source_url),t=wpTitle(m);
+    const meta=[md.width&&md.height?md.width+'×'+md.height:wpExt(m),(m.date||'').slice(0,10)].filter(Boolean).join(' · ');
+    const pic=img&&th?'<img src="'+esc(th)+'" alt="'+esc(m.alt_text||'')+'" loading="lazy">':'<span class="ph">'+esc(wpExt(m))+'</span>';
+    return '<figure data-t="'+esc((t+' '+(m.alt_text||'')+' '+wpFile(m)).toLowerCase())+'"'+(img&&full?' data-f="'+esc(full)+'"':'')+'><a href="'+esc(href||'#')+'" target="_blank" rel="noopener">'+pic+'<figcaption><b>'+esc(t)+'</b><small>'+esc(meta)+'</small></figcaption></a></figure>'}).join('\n');
+  const src=safeUrl(f.wpUrl||f.url||'');
+  const sub='<span id="n">'+all.length+'</span> média'+(all.length>1?'s':'')+' · créé le '+esc(new Date().toLocaleDateString('fr-FR'))+(src?' · <a href="'+esc(src)+'">source</a>':'');
+  const js=`{const q=document.getElementById('q'),cs=[...document.querySelectorAll('figure')],lb=document.getElementById('lb'),im=lb.querySelector('img'),cap=lb.querySelector('p'),o=document.getElementById('o');let vis=cs,k=0;
+q.oninput=()=>{const v=q.value.toLowerCase();vis=cs.filter(c=>{const m=c.dataset.t.includes(v);c.hidden=!m;return m});document.getElementById('n').textContent=vis.length};
+const imgs=()=>vis.filter(c=>c.dataset.f);
+function show(i){const l=imgs();if(!l.length)return;k=(i+l.length)%l.length;const c=l[k];im.src=c.dataset.f;cap.textContent=c.querySelector('b').textContent+' ('+(k+1)+'/'+l.length+')';o.href=c.querySelector('a').href;lb.hidden=false}
+cs.forEach(c=>c.querySelector('a').addEventListener('click',e=>{if(!c.dataset.f)return;e.preventDefault();show(imgs().indexOf(c))}));
+document.getElementById('p').onclick=()=>show(k-1);document.getElementById('s').onclick=()=>show(k+1);document.getElementById('x').onclick=()=>lb.hidden=true;
+document.addEventListener('keydown',e=>{if(lb.hidden)return;if(e.key==='Escape')lb.hidden=true;if(e.key==='ArrowLeft')show(k-1);if(e.key==='ArrowRight')show(k+1)})}`;
+  const body='<div class="g">'+cards+'</div><div id="lb" hidden><img alt=""><p></p><div class="r"><button id="p" aria-label="Précédent">‹</button><a id="o" target="_blank" rel="noopener">Original</a><button id="x">Fermer</button><button id="s" aria-label="Suivant">›</button></div></div>';
+  return{name:(host||'site').replace(/[^\w.-]+/g,'-')+'-medias.html',html:pageShell('Médias'+(host?' de '+host:''),sub,body,js)};
+}
+function jsonPage(f){
+  let budget=60000;
+  const val=(v,d)=>{
+    if(--budget<0)return'<span class="z">… (coupé, fichier trop gros)</span>';
+    if(v===null)return'<span class="z">vide</span>';
+    if(typeof v==='boolean')return v?'oui':'non';
+    if(typeof v==='number')return'<span class="n">'+esc(v)+'</span>';
+    if(typeof v==='string'){if(isImg(v)&&safeImg(v))return'<span class="v"><img src="'+esc(v)+'" alt="" loading="lazy"></span>';
+      if(safeUrl(v))return'<a href="'+esc(v)+'" target="_blank" rel="noopener">'+esc(v.length>80?v.slice(0,80)+'…':v)+'</a>';
+      if(v.includes('<')&&/<\/?[a-z][^>]*>/i.test(v))return esc(txt(v));
+      return esc(v).replace(/\n/g,'<br>')}
+    if(Array.isArray(v)){
+      if(!v.length)return'<span class="z">liste vide</span>';
+      if(d>8)return'<span class="z">[…]</span>';
+      const objs=v.filter(x=>isObj(x)&&!Array.isArray(x));
+      if(objs.length>=v.length/2){const cols=[];for(const r of objs.slice(0,200))for(const k in r)if(!cols.includes(k)&&cols.length<30)cols.push(k);
+        return'<div class="t"><table><thead><tr><th>#</th>'+cols.map(c=>'<th>'+esc(c)+'</th>').join('')+'</tr></thead><tbody>'+v.map((r,i)=>'<tr><td>'+(i+1)+'</td>'+cols.map(c=>'<td>'+(isObj(r)&&c in r?(isObj(r[c])&&'rendered' in r[c]?esc(txt(r[c].rendered)):val(r[c],d+1)):'')+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'}
+      return'<ol>'+v.map(x=>'<li>'+val(x,d+1)+'</li>').join('')+'</ol>'}
+    if(d>8)return'<span class="z">{…}</span>';
+    const ks=Object.keys(v);if(!ks.length)return'<span class="z">vide</span>';
+    if(ks.length===1&&ks[0]==='rendered')return esc(txt(v.rendered));
+    return'<dl>'+ks.map(k=>'<dt>'+esc(k)+'</dt><dd>'+val(v[k],d+1)+'</dd>').join('')+'</dl>'};
+  const base=f.name.replace(/\.(json|txt|js)$/i,'')||'donnees';
+  return{name:base.replace(/[^\w.-]+/g,'-')+'.html',html:pageShell(base,'créé le '+esc(new Date().toLocaleDateString('fr-FR'))+(safeUrl(f.url||'')?' · <a href="'+esc(f.url)+'">source</a>':''),val(f.data,0),'')};
+}
+let xout=null;
+function exportFile(f){
+  if(f.busy){toast('Attends la fin du chargement');return}
+  xout=f.wp?wpPage(f):jsonPage(f);
+  $('#xinfo').textContent=xout.name+' · '+fmtSize(new Blob([xout.html]).size)+(f.wp?' · '+(Array.isArray(f.data)?f.data.length:1)+' médias':'');
+  $('#xdlg').hidden=false;
+}
+async function saveFile(name,text){
+  if(dl){try{await dl.save({filename:name,data:text});toast('Enregistré');return}
+    catch(e){const c=e&&e.code;if(c==='declined')return;
+      if(c==='host_unavailable'){toast('Cette app ne peut pas enregistrer : ouvre la page dans Chrome, ou utilise « Copier le code »');return}
+      if(c==='rate_limited'){toast('Patiente un instant et réessaie');return}
+      if(c!=='unavailable'&&c!=='not_granted'&&c!=='capability_disabled'&&c!=='capability_removed'){toast('Enregistrement impossible : '+((e&&e.message)||c));return}}}
+  try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/html'}));a.download=name;document.body.append(a);a.click();
+    setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);toast('Téléchargement lancé')}catch(e){toast('Enregistrement impossible ici : utilise « Copier le code »')}
+}
+$('#xs').onclick=()=>xout&&saveFile(xout.name,xout.html);
+$('#xcp').onclick=()=>xout&&copy(xout.html);
+$('#xc').onclick=()=>$('#xdlg').hidden=true;
+
 /* events */
 emptyNode=$('#empty');
 function readFiles(list){for(const fl of list){const r=new FileReader();r.onload=()=>addFile(fl.name,String(r.result));r.onerror=()=>toast('Lecture impossible : '+fl.name);r.readAsText(fl)}}
@@ -550,7 +648,7 @@ $('#cp').onclick=()=>sel&&copy(pathStr(sel.segs));
 $('#cv').onclick=()=>sel&&copy(typeof sel.v==='string'?sel.v:JSON.stringify(sel.v,null,2));
 $('#lb').onclick=()=>$('#lb').hidden=true;
 document.addEventListener('keydown',e=>{if(!$('#md').hidden&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName)){if(e.key==='ArrowLeft')openMedia(mi-1);if(e.key==='ArrowRight')openMedia(mi+1)}
-  if(e.key==='Escape'){$('#lb').hidden=true;$('#md').hidden=true;$('#dlg').hidden=true;$('#ldlg').hidden=true}});
+  if(e.key==='Escape'){$('#lb').hidden=true;$('#md').hidden=true;$('#xdlg').hidden=true;$('#dlg').hidden=true;$('#ldlg').hidden=true}});
 document.addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('drag')});
 document.addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('drag')});
 document.addEventListener('drop',e=>{e.preventDefault();document.body.classList.remove('drag');if(e.dataTransfer.files.length)readFiles(e.dataTransfer.files)});
