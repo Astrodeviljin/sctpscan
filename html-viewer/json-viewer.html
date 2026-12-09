@@ -578,6 +578,7 @@ function wpPage(f){
   const js=`{const q=document.getElementById('q'),cs=[...document.querySelectorAll('figure')],lb=document.getElementById('lb'),im=lb.querySelector('img'),cap=lb.querySelector('p'),o=document.getElementById('o');let vis=cs,k=0;
 q.oninput=()=>{const v=q.value.toLowerCase();vis=cs.filter(c=>{const m=c.dataset.t.includes(v);c.hidden=!m;return m});document.getElementById('n').textContent=vis.length};
 const imgs=()=>vis.filter(c=>c.dataset.f);
+document.querySelectorAll('figure img').forEach(i=>i.onerror=()=>{const f=i.closest('figure'),d=document.createElement('span');d.className='ph';d.textContent=(f.querySelector('a').href.split('?')[0].split('.').pop()||'?').toUpperCase();i.replaceWith(d);delete f.dataset.f});
 function show(i){const l=imgs();if(!l.length)return;k=(i+l.length)%l.length;const c=l[k];im.src=c.dataset.f;cap.textContent=c.querySelector('b').textContent+' ('+(k+1)+'/'+l.length+')';o.href=c.querySelector('a').href;lb.hidden=false}
 cs.forEach(c=>c.querySelector('a').addEventListener('click',e=>{if(!c.dataset.f)return;e.preventDefault();show(imgs().indexOf(c))}));
 document.getElementById('p').onclick=()=>show(k-1);document.getElementById('s').onclick=()=>show(k+1);document.getElementById('x').onclick=()=>lb.hidden=true;
