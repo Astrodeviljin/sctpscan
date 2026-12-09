@@ -2,7 +2,7 @@
 <html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lecteur JSON</title>
-<meta name="claude:search" content="Lecteur de fichiers JSON pensé pour le téléphone : on ouvre ou colle un fichier JSON et on le parcourt en arbre dépliable, en tableau ou en texte formaté, avec une recherche dans les clés et les valeurs. Les images contenues dans le JSON s'affichent en miniature. Aussi appelé visionneuse JSON, JSON viewer, explorateur JSON.">
+<meta name="claude:search" content="Lecteur de fichiers JSON pensé pour le téléphone : on ouvre un fichier JSON, un lien vers un JSON ou du texte collé et on le parcourt en arbre dépliable, en tableau ou en texte formaté, avec une recherche dans les clés et les valeurs. Les images contenues dans le JSON s'affichent en miniature. Aussi appelé visionneuse JSON, JSON viewer, explorateur JSON.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&family=Overpass+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -90,10 +90,17 @@ pre.txt{background:var(--card);border:1px solid var(--line);border-radius:10px;p
 .dlg{position:fixed;inset:0;z-index:8;background:#0008;display:grid;place-items:center;padding:14px}
 .dlg>div{background:var(--card);border-radius:14px;padding:16px;width:min(640px,100%)}
 .dlg textarea{width:100%;height:45vh;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--bg);font:14px/1.4 "Overpass Mono",monospace}
+.dlg form{background:var(--card);border-radius:14px;padding:16px;width:min(640px,100%)}
+#lurl{width:100%;min-height:48px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--bg);font-size:16px}
+#recent{display:flex;flex-direction:column;gap:4px;margin-top:10px}#recent:empty{display:none}
+#recent button{min-height:40px;font:13px "Overpass Mono",monospace;font-weight:400;justify-content:flex-start;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;display:block;text-align:left;width:100%}
+#recent small{color:var(--mut)}
+.oj{min-height:32px;padding:0 10px;font-size:13px;margin-left:4px}
 .dlg .row{display:flex;gap:8px;justify-content:flex-end;margin-top:10px}
 #lb{position:fixed;inset:0;z-index:9;background:#000e;display:grid;place-items:center}
 #lb img{max-width:96vw;max-height:90vh}
 #toast{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:14px;z-index:10}
+@media(max-width:520px){h1{flex-basis:100%}.top>.btn,.top>button{flex:1 1 0;justify-content:center;padding:0 8px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head>
 <body>
@@ -101,6 +108,7 @@ pre.txt{background:var(--card);border:1px solid var(--line);border-radius:10px;p
  <div class="top">
   <h1>Lecteur JSON</h1>
   <label class="btn pri" for="file">Ouvrir</label>
+  <button id="linkBtn">Lien</button>
   <button id="pasteBtn">Coller</button>
   <input type="file" id="file" multiple hidden>
  </div>
@@ -121,8 +129,8 @@ pre.txt{background:var(--card);border:1px solid var(--line);border-radius:10px;p
     <path d="M118 32h80M104 60h64M130 88h50" stroke="var(--mag)" stroke-width="7"/>
     <path d="M78 46v28M78 74h10" stroke="var(--line)" stroke-width="3" stroke-dasharray="3 5"/></g></svg>
    <h2>Ouvre un fichier JSON pour le lire</h2>
-   <p>Tu peux choisir un ou plusieurs fichiers sur ton téléphone ou coller du texte. Tout reste sur ton appareil.</p>
-   <div class="row"><label class="btn pri" for="file">Choisir un fichier</label><button id="pasteBtn2">Coller du texte</button><button id="demo">Voir un exemple</button></div>
+   <p>Tu peux choisir un ou plusieurs fichiers sur ton téléphone, mettre un lien ou coller du texte. Tes fichiers restent sur ton appareil.</p>
+   <div class="row"><label class="btn pri" for="file">Choisir un fichier</label><button id="linkBtn2">Ouvrir un lien</button><button id="pasteBtn2">Coller du texte</button><button id="demo">Voir un exemple</button></div>
   </div>
  </div>
 </main>
@@ -130,6 +138,10 @@ pre.txt{background:var(--card);border:1px solid var(--line);border-radius:10px;p
  <div class="row"><button id="cv" class="pri">Copier la valeur</button><button id="cp">Copier le chemin</button><button id="sx" aria-label="Fermer">✕</button></div></div>
 <div class="dlg" id="dlg" hidden><div><textarea id="ta" placeholder="Colle ton JSON ici"></textarea>
  <div class="row"><button id="dc">Annuler</button><button id="dok" class="pri">Afficher</button></div></div></div>
+<div class="dlg" id="ldlg" hidden><form id="lform"><h2 style="margin:0 0 10px;font-size:20px">Ouvrir un lien</h2>
+ <input type="url" id="lurl" placeholder="https://exemple.com/donnees.json" autocomplete="off" required>
+ <div id="recent"></div>
+ <div class="row"><button type="button" id="lc">Annuler</button><button class="pri">Charger</button></div></form></div>
 <div id="lb" hidden><img alt=""></div>
 <div id="toast" hidden></div>
 <script>
@@ -168,8 +180,8 @@ function parse(text){
   }
 }
 function count(v){let n=0,st=[v];while(st.length&&n<1e6){const x=st.pop();n++;if(isObj(x))for(const k in x)st.push(x[k])}return n}
-function addFile(name,text,silent){
-  const f={name,size:new Blob([text]).size,text,...parse(text)};
+function addFile(name,text,silent,url){
+  const f={name,url,size:new Blob([text]).size,text,...parse(text)};
   if(!f.error)f.count=count(f.data);
   files.push(f);if(!silent)save(f);show(files.length-1);
 }
@@ -188,7 +200,7 @@ function show(i){
     return;
   }
   const t=typeOf(f.data);
-  $('#info').innerHTML='<b>'+esc(f.name)+'</b><span>'+fmtSize(f.size)+'</span><span>'+(t==='array'?'liste de '+f.data.length:t==='object'?'objet, '+Object.keys(f.data).length+' clés':t)+'</span><span>'+f.count.toLocaleString('fr-FR')+' éléments</span>'+(f.note?'<span>'+esc(f.note)+'</span>':'')+'<span class="acts" id="acts"></span>';
+  $('#info').innerHTML='<b>'+esc(f.name)+'</b><span>'+fmtSize(f.size)+'</span><span>'+(t==='array'?'liste de '+f.data.length:t==='object'?'objet, '+Object.keys(f.data).length+' clés':t)+'</span><span>'+f.count.toLocaleString('fr-FR')+' éléments</span>'+(f.note?'<span>'+esc(f.note)+'</span>':'')+(f.url?'<span>depuis un lien</span>':'')+'<span class="acts" id="acts"></span>';
   render();
 }
 let emptyNode=null;function makeEmpty(){return emptyNode}
@@ -244,6 +256,7 @@ function node(k,v,segs){
   const r=document.createElement('div');r.className='leaf';r._k=k;r._s=segs;
   r.insertAdjacentHTML('beforeend',keyHTML(k));r.append(valEl(v));
   if(isImg(v))r.append(thumb(v));
+  else if(typeof v==='string'&&isUrl(v)&&/json/i.test(v)){const b=document.createElement('button');b.className='oj';b.textContent='Ouvrir ce JSON';b.onclick=e=>{e.stopPropagation();loadUrl(v)};r.append(b)}
   r.addEventListener('click',()=>pick(r,segs,v));
   return r;
 }
@@ -342,6 +355,57 @@ function table(f){
   $('#out').replaceChildren(wrap);
 }
 
+/* links */
+const RKEY='lecteurjson.liens';
+function recent(){try{return JSON.parse(localStorage.getItem(RKEY)||'[]')}catch(e){return[]}}
+function remember(u){try{localStorage.setItem(RKEY,JSON.stringify([u,...recent().filter(x=>x!==u)].slice(0,5)))}catch(e){}}
+function normUrl(u){
+  u=u.trim();if(!/^https?:\/\//i.test(u))u='https://'+u;
+  let m=/^https:\/\/github\.com\/([^/]+)\/([^/]+)\/blob\/(.+)$/.exec(u);
+  if(m)return 'https://raw.githubusercontent.com/'+m[1]+'/'+m[2]+'/'+m[3];
+  m=/^https:\/\/gist\.github\.com\/([^/]+)\/([0-9a-f]+)\/?$/i.exec(u);
+  if(m)return 'https://gist.githubusercontent.com/'+m[1]+'/'+m[2]+'/raw';
+  m=/^https:\/\/drive\.google\.com\/file\/d\/([^/]+)/.exec(u);
+  if(m)return 'https://drive.google.com/uc?export=download&id='+m[1];
+  return u.replace(/^https:\/\/www\.dropbox\.com\/(.*?)(\?|$)/,'https://dl.dropboxusercontent.com/$1$2').replace(/([?&])dl=0/,'$1dl=1');
+}
+const hosted=()=>/(^|\.)claude(usercontent)?\.(ai|com)$/.test(location.hostname)||location.origin==='null'&&location.protocol!=='file:';
+async function loadUrl(raw){
+  const u=normUrl(raw);let name;
+  try{const x=new URL(u);name=decodeURIComponent(x.pathname.split('/').filter(Boolean).pop()||x.hostname)}catch(e){toast('Lien invalide');return}
+  $('#ldlg').hidden=true;remember(raw.trim());toast('Chargement…');
+  const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),20000);
+  try{
+    const r=await fetch(u,{signal:ctl.signal});
+    if(!r.ok)throw new Error('Le site a répondu '+r.status+(r.statusText?' ('+r.statusText+')':''));
+    const t=await r.text();$('#toast').hidden=true;addFile(name,t,false,raw.trim());
+  }catch(e){
+    $('#toast').hidden=true;linkError(raw.trim(),u,e);
+  }finally{clearTimeout(tm)}
+}
+function linkError(raw,u,e){
+  cur=-1;renderChips();$('#bar').hidden=true;$('#sheet').hidden=true;$('#info').textContent='';
+  const why=e.name==='AbortError'?'Le site met trop de temps à répondre.':
+    /^Le site/.test(e.message)?e.message+'.':
+    hosted()?'Cette page est hébergée sur claude.ai, qui bloque le téléchargement depuis d\'autres sites. Ce n\'est pas ton lien qui pose problème.':
+    'Le site refuse de donner le fichier à une autre page (protection du navigateur, appelée CORS), ou tu n\'as pas de connexion.';
+  const box=document.createElement('div');box.className='err';
+  box.innerHTML='<h2 style="margin:0 0 6px;font-size:20px">Impossible de charger ce lien</h2><p style="margin:0 0 10px"></p><pre></pre>'+
+   '<p style="margin:12px 0 6px;font-weight:600">Solution qui marche toujours :</p><ol style="margin:0 0 12px;padding-left:22px"><li>Ouvre le lien dans Chrome avec le bouton ci-dessous.</li><li>Menu ⋮ puis <b>Télécharger</b> (ou appui long sur la page puis <b>Enregistrer</b>).</li><li>Reviens ici, touche <b>Ouvrir</b> et choisis le fichier dans Téléchargements.</li></ol>'+
+   '<div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn pri" target="_blank" rel="noopener">Ouvrir le lien dans Chrome</a><button type="button">Réessayer</button><label class="btn" for="file">Ouvrir un fichier</label></div>';
+  box.querySelector('p').textContent=why;box.querySelector('pre').textContent=u;
+  box.querySelector('a').href=u;box.querySelector('button').onclick=()=>loadUrl(raw);
+  $('#out').replaceChildren(box);
+}
+function openLink(){
+  const r=recent();$('#recent').innerHTML=r.length?'<small>Liens récents</small>'+r.map((u,i)=>'<button type="button" data-u="'+i+'"></button>').join(''):'';
+  $('#recent').querySelectorAll('button').forEach(b=>{b.textContent=r[+b.dataset.u];b.onclick=()=>loadUrl(r[+b.dataset.u])});
+  $('#ldlg').hidden=false;$('#lurl').value='';$('#lurl').focus();
+}
+$('#linkBtn').onclick=openLink;$('#linkBtn2').onclick=openLink;
+$('#lc').onclick=()=>$('#ldlg').hidden=true;
+$('#lform').onsubmit=e=>{e.preventDefault();const v=$('#lurl').value;if(v.trim())loadUrl(v)};
+
 /* events */
 emptyNode=$('#empty');
 function readFiles(list){for(const fl of list){const r=new FileReader();r.onload=()=>addFile(fl.name,String(r.result));r.onerror=()=>toast('Lecture impossible : '+fl.name);r.readAsText(fl)}}
@@ -349,7 +413,7 @@ $('#file').onchange=e=>{readFiles(e.target.files);e.target.value=''};
 const openPaste=()=>{$('#dlg').hidden=false;$('#ta').focus()};
 $('#pasteBtn').onclick=openPaste;$('#pasteBtn2').onclick=openPaste;
 $('#dc').onclick=()=>$('#dlg').hidden=true;
-$('#dok').onclick=()=>{const t=$('#ta').value;if(!t.trim())return;$('#dlg').hidden=true;$('#ta').value='';addFile('texte collé '+(files.length+1),t)};
+$('#dok').onclick=()=>{const t=$('#ta').value;if(!t.trim())return;$('#dlg').hidden=true;if(/^https?:\/\/\S+$/i.test(t.trim())){$('#ta').value='';loadUrl(t);return}$('#ta').value='';addFile('texte collé '+(files.length+1),t)};
 $('#chips').onclick=e=>{const i=e.target.dataset.i,x=e.target.dataset.x;
   if(i!=null)show(+i);
   if(x!=null){files.splice(+x,1);if(!files.length){try{localStorage.removeItem(KEY)}catch(_){}}show(Math.min(cur,files.length-1))}};
@@ -359,7 +423,7 @@ $('#sx').onclick=()=>{$('#sheet').hidden=true;document.querySelectorAll('.sel').
 $('#cp').onclick=()=>sel&&copy(pathStr(sel.segs));
 $('#cv').onclick=()=>sel&&copy(typeof sel.v==='string'?sel.v:JSON.stringify(sel.v,null,2));
 $('#lb').onclick=()=>$('#lb').hidden=true;
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('#lb').hidden=true;$('#dlg').hidden=true}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('#lb').hidden=true;$('#dlg').hidden=true;$('#ldlg').hidden=true}});
 document.addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('drag')});
 document.addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('drag')});
 document.addEventListener('drop',e=>{e.preventDefault();document.body.classList.remove('drag');if(e.dataTransfer.files.length)readFiles(e.dataTransfer.files)});
